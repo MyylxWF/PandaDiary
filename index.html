@@ -1,65 +1,55 @@
-<!doctype html>
-<html lang="zh-CN"><head>
+<!doctype html><html lang="zh-CN"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#081438">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="manifest" href="./manifest.webmanifest">
-<link rel="apple-touch-icon" href="./icon-180.png">
-<link rel="icon" href="./icon-192.png">
-<title>Panda的止损日记</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;color:white;background:radial-gradient(ellipse at 85% 0%,#0b3453,transparent 55%),radial-gradient(ellipse at 0% 100%,#2d164f,transparent 50%),#081438;font:16px/1.5 system-ui,sans-serif}
-main{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px}
-form{width:min(100%,350px)}img{width:76px;border-radius:22px;box-shadow:0 10px 40px #00fbfd22}
-h1{font-size:28px;letter-spacing:.02em;margin:20px 0 3px}
-p{color:#bdd0ea;margin:0 0 28px;font-size:14px}
-input,button{width:100%;border:1px solid #48608a;background:#08143899;color:white;font:inherit;padding:14px;border-radius:13px}
-input{margin:8px 0 14px}input:focus{outline:2px solid #00fbfd}
-button{background:#60f6fb;color:#061434;border:0;font-weight:bold;cursor:pointer}button:disabled{opacity:.55}
-small,output{display:block;margin-top:16px;font-size:13px;color:#b5c7e2}output{color:#ffbddd}
-iframe{position:fixed;inset:0;border:0;width:100%;height:100%;background:#f4f5fa}
-</style></head><body>
-<main><form>
-<img src="./icon-192.png" alt="">
-<h1>Panda的止损日记</h1>
-<p>双市场封面工具 · 离线版</p>
-<label>解锁密码<input type="password" name="password" required autocomplete="current-password" autocapitalize="none" spellcheck="false"></label>
-<button>打开标题库</button>
-<output role="alert"></output><small>正在准备离线资源…</small>
-</form></main>
-<script>
-const form=document.querySelector('form'),statusLine=document.querySelector('small')
-const err=document.querySelector('output'),button=form.querySelector('button')
-const offlineError=()=>statusLine.textContent='离线资源未就绪，请联网重新打开。'
-if('serviceWorker' in navigator){
- navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(async reg=>{
-  const check=()=>{if(reg.waiting)statusLine.textContent='新版已下载，关闭全部页面后重新打开即可更新。'}
-  reg.onupdatefound=()=>{if(reg.installing)reg.installing.onstatechange=check}
-  await navigator.serviceWorker.ready
-  statusLine.textContent='离线资源已就绪 · 密码仅在本机验证'
-  check()
- }).catch(offlineError)
- setTimeout(()=>{if(statusLine.textContent.includes('正在'))offlineError()},45000)
-}else offlineError()
-form.onsubmit=async e=>{
- e.preventDefault()
- button.disabled=true;button.textContent='正在解锁…';err.textContent=''
- try{
-  const response=await fetch('./library.bin')
-  if(!response.ok)throw Error()
-  const data=new Uint8Array(await response.arrayBuffer())
-  const raw=await crypto.subtle.importKey('raw',new TextEncoder().encode(form.elements.password.value.trim()),'PBKDF2',false,['deriveKey'])
-  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:data.slice(0,16),iterations:600000,hash:'SHA-256'},raw,{name:'AES-GCM',length:256},false,['decrypt'])
-  const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(16,28)},key,data.subarray(28))
-  const frame=document.createElement('iframe')
-  frame.title='封面标题库'
-  frame.srcdoc=new TextDecoder().decode(bytes)
-  form.reset();document.body.replaceChildren(frame)
- }catch(ex){
-  err.textContent=ex.name==='OperationError'?'密码不正确或文件损坏，请重试。':'无法加载标题库，请检查网络后重试。'
-  button.disabled=false;button.textContent='打开标题库'
- }
-}
-</script></body></html>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070d1f"><meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="mobile.css" integrity="sha256-yZtTxkA1bHUSiU9gZjfpEoLh65uyc3IlbiTvUFzOEcM=">
+<title>Panda 的止损日记</title></head><body>
+<section id="gate">
+<div><img src="icon-192.png" width="82" alt=""><h1>Panda 的止损日记</h1>
+<p>股票与加密货币 · 手机封面库</p>
+<div id="load" role="status">正在检查离线资源…</div>
+<progress id="meter"></progress><small id="rate"></small>
+<button id="retry" hidden>重试下载</button>
+<form hidden id="unlock"><label>解锁密码<input type="password" id="pwd" autocomplete="current-password" required></label>
+<button class="primary">打开标题库</button><output id="error"></output></form>
+<small>V3.0.0 · 仅在本机解锁</small></div></section>
+<main hidden id="app">
+<section id="library">
+<header><img src="icon-192.png" width="36" alt=""><b id="heading">Panda 日记</b><small>V3.0</small></header>
+<div class="seg" id="markets"><button>股票 · A 股</button><button>加密货币</button></div>
+<div class="row"><input type="search" id="search" placeholder="搜索文案、情绪或关键词" aria-label="搜索"><button id="filter">筛选</button></div>
+<div id="chips"></div>
+<div class="row"><b id="total"></b><button id="shuffle">随机选一条</button><button id="reset">重置</button></div>
+<div id="cards"></div><button id="more">加载更多</button></section>
+<section id="editor" hidden>
+<header><button id="back">‹ 返回</button><b>制作封面</b><button id="wide">预览</button></header>
+<canvas width="1086" height="1448" id="cv" aria-label="轻点预览图片"></canvas>
+<div class="row arrows"><button id="prev">‹ 上一张</button><b id="mood"></b><button id="next">下一张 ›</button></div>
+<div id="tabs" class="seg"><button class="active">文案</button><button>表情</button><button>样式</button></div>
+<div id="texts">
+<input id="first" aria-label="标题第一行" placeholder="标题第一行"><input id="second" aria-label="标题第二行" placeholder="标题第二行">
+<label>笔记发布标题<textarea id="post" rows="2"></textarea></label>
+<button id="copyPost">复制发布标题</button></div>
+<div id="photos" hidden></div>
+<div id="design" hidden>
+<div class="row"><select id="column" aria-label="栏目"><option>止损日记</option><option>情绪笔记</option><option>周末复盘</option><option>月度总结</option><option value="">无栏目</option><option value="custom">自定义</option></select>
+<input id="issue" aria-label="期数" value="01" placeholder="期数或字母"></div>
+<input id="custom" placeholder="填写栏目名" hidden>
+<p>强调色</p><div class="row" id="colors"><button>自动</button><button aria-label="青色"></button><button aria-label="粉紫"></button><button aria-label="黄色"></button><input type="color" id="color" aria-label="自定义颜色"></div></div>
+<footer><button id="copy">复制两行</button><button class="primary" id="save">保存高清图片</button></footer>
+</section>
+<section id="settings" hidden>
+<header><b>我的</b><button id="lock">立即锁定</button></header>
+<div class="panel"><b>离线资源 · V3.0.0</b><p>全新手机布局、分包下载、签名验证</p>
+<p id="updateState"></p><progress id="updateMeter" hidden></progress><button id="check">检查更新</button><button id="apply" class="primary" hidden>立即更新并重新解锁</button></div>
+<div class="panel"><label>导出质量 · 1086 × 1448<select id="quality"><option>JPG 日常 · 92%</option><option>JPG 高清 · 96%</option><option>PNG 无损编码</option></select></label></div>
+<p>进入后台 5 分钟后自动锁定。锁定时未保存的编辑会清空。</p>
+</section>
+<nav id="nav"><button class="active">文案库</button><button>制作</button><button>我的</button></nav>
+</main>
+<dialog id="filters"><div class="row"><b>筛选文案</b><button id="done">完成</button></div><label>情绪与主题<select id="group"></select></label><label>风格<select id="style"></select></label></dialog>
+<dialog id="preview"><div class="row"><b>长按图片保存</b><button id="close">关闭</button></div><img id="large" alt="生成的封面"><a id="download">下载到文件</a></dialog>
+<div role="status" id="toast" hidden></div>
+<script src="mobile.js" integrity="sha256-+XruhH/DhvZz226KD9e58CI8PXf0b24LpNMsB+bgJYM="></script></body></html>
